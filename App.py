@@ -5,7 +5,33 @@ import gspread
 from oauth2client.service_account import ServiceAccountCredentials
 
 # --- CONFIGURAÇÃO DA PÁGINA ---
-st.set_page_config(page_title="Gasoterapia Smart", page_icon="🏥", layout="centered")
+st.set_page_config(page_title="Gasoterapia HMWP", page_icon="🏥", layout="centered")
+
+# --- CABEÇALHO COM IMAGEM LOCAL ---
+def renderizar_cabecalho():
+    col_logo, col_texto = st.columns([1, 5])
+
+    with col_logo:
+        # Busca o arquivo 'brasao.png' na pasta local
+        try:
+            st.image("brasao.png", width=80)
+        except:
+            # Se esquecer de colocar a imagem, avisa sutilmente
+            st.warning("⚠️ Logo não encontrado")
+
+    with col_texto:
+        st.markdown("""
+        <div style='vertical-align: middle;'>
+            <h5 style='margin-bottom: 0px; color: #555;'>Prefeitura do Município de São Paulo</h5>
+            <h3 style='margin-top: 0px; color: #000;'>Hospital Municipal Prof. Waldomiro de Paula</h3>
+            <p style='font-size: 14px; color: gray;'><i>Serviço de Gasoterapia e Engenharia Clínica</i></p>
+        </div>
+        """, unsafe_allow_html=True)
+    
+    st.divider()
+
+# Exibe o cabeçalho no topo de todas as telas
+renderizar_cabecalho()
 
 # --- LISTA DE TÉCNICOS ---
 LISTA_TECNICOS = [
@@ -23,19 +49,18 @@ LISTA_TECNICOS = [
     "Wagner Rogério Souza de Oliveira"
 ]
 
-# --- GESTÃO DE MEMÓRIA (Evita resetar a página) ---
+# --- GESTÃO DE MEMÓRIA ---
 if 'pagina_atual' not in st.session_state:
     st.session_state['pagina_atual'] = 'menu'
 if 'parametro_atual' not in st.session_state:
     st.session_state['parametro_atual'] = None
 
-# --- CONEXÃO COM GOOGLE SHEETS (HÍBRIDA: NUVEM E LOCAL) ---
+# --- CONEXÃO COM GOOGLE SHEETS (HÍBRIDA) ---
 def conectar_google_sheets():
     scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
     
-    # 1. Tenta conectar via Streamlit Cloud (Secrets)
     try:
-        # Busca as credenciais configuradas no site do Streamlit
+        # Tenta conectar via Nuvem (Secrets do Streamlit Cloud)
         creds_dict = dict(st.secrets["gcp_service_account"])
         creds = ServiceAccountCredentials.from_json_keyfile_dict(creds_dict, scope)
         client = gspread.authorize(creds)
@@ -43,7 +68,7 @@ def conectar_google_sheets():
         return sheet
         
     except Exception:
-        # 2. Se falhar (estamos no PC local), tenta via arquivo json
+        # Tenta conectar via Arquivo Local (PC)
         try:
             creds = ServiceAccountCredentials.from_json_keyfile_name("credentials.json", scope)
             client = gspread.authorize(creds)
@@ -51,7 +76,6 @@ def conectar_google_sheets():
             return sheet
         except Exception as e:
             st.error("⚠️ Erro de Conexão: Não foi possível conectar ao Google Sheets.")
-            st.warning("Se estiver na Nuvem, verifique os 'Secrets'. Se estiver no PC, verifique o 'credentials.json'.")
             return None
 
 # --- FUNÇÃO: SALVAR DADOS ---
@@ -74,7 +98,6 @@ def salvar_no_google_sheets(aba_nome, dados_dict):
             
             for coluna_nome, valor in dados_dict.items():
                 coluna_limpa = coluna_nome.strip()
-                # Busca coluna ignorando maiúsculas/minúsculas
                 index = -1
                 for i, cabecalho in enumerate(cabecalhos):
                     if cabecalho.strip().lower() == coluna_limpa.lower():
@@ -86,7 +109,7 @@ def salvar_no_google_sheets(aba_nome, dados_dict):
                     dados_encontrados += 1
             
             if dados_encontrados == 0:
-                st.error("❌ ERRO: Nenhum dado coincidiu com as colunas da planilha.")
+                st.error("❌ ERRO: Nenhuma coluna coincidiu. Verifique a planilha.")
                 return
             
             worksheet.append_row(linha_para_salvar)
@@ -111,7 +134,7 @@ def form_equipamento(tipo_gas):
     }
     
     info = mapa_gas.get(tipo_gas, {"nome": tipo_gas.upper(), "cor": "black", "icon": "❓"})
-    st.markdown(f"<h2 style='color:{info['cor']}'>{info['icon']} {info['nome']}</h2>", unsafe_allow_html=True)
+    st.markdown(f"<h3 style='color:{info['cor']}'>{info['icon']} {info['nome']}</h3>", unsafe_allow_html=True)
 
     with st.form(key=f"form_{tipo_gas}"):
         st.write("#### Identificação")
@@ -154,7 +177,6 @@ def form_equipamento(tipo_gas):
         
         submit = st.form_submit_button(f"Salvar Leitura")
 
-    # Lógica de envio FORA do formulário
     if submit:
         if tecnico == "Selecione seu nome...":
             st.warning("⚠️ Por favor, selecione seu nome antes de salvar.")
@@ -169,7 +191,7 @@ def form_ronda(andar):
 
     mapa_andares = { "0": "Térreo", "1": "1º Andar", "2": "2º Andar", "3": "3º Andar" }
     nome_andar = mapa_andares.get(andar, f"{andar}º Andar")
-    st.header(f"📋 Ronda: {nome_andar}")
+    st.subheader(f"📋 Ronda: {nome_andar}")
     
     setores_por_andar = {
         "0": [ "T1 - Cil 7735", "Corredor - Cil 7740", "T2 - Cil 7703", "T2 - Cil 7739",
@@ -227,7 +249,7 @@ if modo_qr:
         form_ronda(andar)
 else:
     if st.session_state['pagina_atual'] == 'menu':
-        st.title("Central de Gás 🏥")
+        st.title("Central de Gás")
         st.info("Modo Manual (Sem QR Code)")
         col_a, col_b = st.columns(2)
         with col_a:
